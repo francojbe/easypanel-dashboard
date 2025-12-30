@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easypanel Performance Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text-color: #ffffff;
+            --accent-orange: #d35400;
+            --accent-blue: #2980b9;
+            --accent-green: #27ae60;
+            --accent-gray: #4a4a4a;
+            --border-radius: 16px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, #fff, #888);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            background: rgba(39, 174, 96, 0.1);
+            border: 1px solid rgba(39, 174, 96, 0.3);
+            border-radius: 20px;
+            color: #2ecc71;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #2ecc71;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #2ecc71;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            height: 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            user-select: none;
+        }
+
+        .card:not(.disk) {
+            cursor: pointer;
+        }
+
+        .card.active-card {
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+
+        .card.cpu {
+            background: linear-gradient(135deg, rgba(211, 84, 0, 0.15) 0%, rgba(13, 13, 13, 0) 100%);
+        }
+
+        .card.cpu::before {
+            background: var(--accent-orange);
+        }
+
+        .card.cpu .gauge-path {
+            stroke: var(--accent-orange);
+        }
+
+        .card.mem {
+            background: linear-gradient(135deg, rgba(41, 128, 185, 0.15) 0%, rgba(13, 13, 13, 0) 100%);
+        }
+
+        .card.mem::before {
+            background: var(--accent-blue);
+        }
+
+        .card.mem .gauge-path {
+            stroke: var(--accent-blue);
+        }
+
+        .card.disk {
+            background: linear-gradient(135deg, rgba(39, 174, 96, 0.15) 0%, rgba(13, 13, 13, 0) 100%);
+        }
+
+        .card.disk::before {
+            background: var(--accent-green);
+        }
+
+        .card.disk .gauge-path {
+            stroke: var(--accent-green);
+        }
+
+        .card.net {
+            background: linear-gradient(135deg, rgba(74, 74, 74, 0.15) 0%, rgba(13, 13, 13, 0) 100%);
+        }
+
+        .card.net::before {
+            background: var(--accent-gray);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+
+        .icon-container {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-title {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .card-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-top: 0.2rem;
+        }
+
+        .card-subtext {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 0.5rem;
+        }
+
+        /* Sparkline container */
+        .sparkline {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            opacity: 0.5;
+        }
+
+        .net-stats {
+            display: flex;
+            gap: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .net-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .net-label {
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .net-val {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        /* Circular progress (Gauges) */
+        .gauge-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+        }
+
+        svg.gauge {
+            width: 60px;
+            height: 60px;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.05);
+            stroke-width: 4;
+        }
+
+        .gauge-path {
+            fill: none;
+            stroke-width: 4;
+            stroke-linecap: round;
+            stroke-dasharray: 100 100;
+            transition: stroke-dasharray 1s ease;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+
+            header {
+                margin-bottom: 2rem;
+            }
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: #1a1a1a;
+            margin: 5% auto;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 1000px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        .close-modal {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .close-modal:hover {
+            color: #fff;
+        }
+
+        .history-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .history-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Easypanel Monitor</h1>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <button class="history-btn" onclick="openHistoryModal()">
+                <i data-lucide="history" size="16"></i> Historial
+            </button>
+            <button class="history-btn" onclick="openSettingsModal()">
+                <i data-lucide="settings" size="16"></i> Config
+            </button>
+            <div class="status-badge">
+                <div class="status-dot"></div>
+                LIVE STATS
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- CPU Card -->
+        <div class="card cpu">
+            <div class="card-header">
+                <div class="icon-container">
+                    <i data-lucide="cpu" style="color: var(--accent-orange)"></i>
+                </div>
+                <div class="card-title">
+                    <span class="card-label">CPU</span>
+                    <span class="card-value" id="cpu-usage">0.0%</span>
+                </div>
+            </div>
+            <div class="card-subtext" id="cpu-load">Cargar: 0.00, 0.00, 0.00</div>
+            <div class="gauge-container">
+                <svg class="gauge" viewBox="0 0 36 36">
+                    <path class="gauge-bg"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="gauge-path" id="cpu-gauge"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+            </div>
+            <div id="chart-cpu" class="sparkline"></div>
+        </div>
+
+        <!-- Memory Card -->
+        <div class="card mem">
+            <div class="card-header">
+                <div class="icon-container">
+                    <i data-lucide="layers" style="color: var(--accent-blue)"></i>
+                </div>
+                <div class="card-title">
+                    <span class="card-label">Memoria</span>
+                    <span class="card-value" id="mem-usage">0.0%</span>
+                </div>
+            </div>
+            <div class="card-subtext" id="mem-details">0.0 GB / 0.0 GB</div>
+            <div class="gauge-container">
+                <svg class="gauge" viewBox="0 0 36 36">
+                    <path class="gauge-bg"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="gauge-path" id="mem-gauge"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+            </div>
+            <div id="chart-mem" class="sparkline"></div>
+        </div>
+
+        <!-- Disk Card -->
+        <div class="card disk">
+            <div class="card-header">
+                <div class="icon-container">
+                    <i data-lucide="hard-drive" style="color: var(--accent-green)"></i>
+                </div>
+                <div class="card-title">
+                    <span class="card-label">Disco</span>
+                    <span class="card-value" id="disk-usage">0.0%</span>
+                </div>
+            </div>
+            <div class="card-subtext" id="disk-details">0.0 GB / 0.0 GB</div>
+            <div class="gauge-container">
+                <svg class="gauge" viewBox="0 0 36 36">
+                    <path class="gauge-bg"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="gauge-path" id="disk-gauge"
+                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+            </div>
+            <div id="chart-disk" class="sparkline"></div>
+        </div>
+
+        <!-- Network Card -->
+        <div class="card net">
+            <div class="card-header">
+                <div class="icon-container">
+                    <i data-lucide="activity" style="color: #888"></i>
+                </div>
+                <div class="card-title">
+                    <span class="card-label">Red</span>
+                </div>
+            </div>
+            <div class="net-stats">
+                <div class="net-item">
+                    <span class="net-label"><i data-lucide="arrow-down" size="12"></i> In</span>
+                    <span class="net-val" id="net-in">0.00 MB</span>
+                </div>
+                <div class="net-item">
+                    <span class="net-label"><i data-lucide="arrow-up" size="12"></i> Out</span>
+                    <span class="net-val" id="net-out">0.00 MB</span>
+                </div>
+            </div>
+            <div id="chart-net" class="sparkline" style="opacity: 0.8 !important;"></div>
+        </div>
+    </div>
+
+    <!-- Services Section -->
+    <div class="services-container">
+        <!-- ... services code ... -->
+        <div class="services-header">
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <h2 id="services-title">Detalle por Servicio (CPU)</h2>
+                <span class="services-count" id="services-count">0 servicios</span>
+            </div>
+            <div class="search-box">
+                <i data-lucide="search" size="16" style="color: rgba(255,255,255,0.4)"></i>
+                <input type="text" id="service-search" placeholder="Filtrar servicios..."
+                    onkeyup="filterServices(this.value)">
+            </div>
+        </div>
+        <div class="services-card">
+            <table class="services-table">
+                <thead>
+                    <tr id="table-head">
+                        <th onclick="sortBy('project')" style="cursor: pointer">PROYECTO <span id="sort-project"
+                                class="sort-icon">↕</span></th>
+                        <th onclick="sortBy('service')" style="cursor: pointer">SERVICIO <span id="sort-service"
+                                class="sort-icon">↕</span></th>
+                        <th id="metric-head" onclick="sortBy('metric')" style="cursor: pointer">CPU % <span
+                                id="sort-metric" class="sort-icon">▼</span></th>
+                        <th id="secondary-head" onclick="sortBy('secondary')" style="cursor: pointer"><span
+                                id="sort-secondary" class="sort-icon">↕</span></th>
+                    </tr>
+                </thead>
+                <tbody id="services-body">
+                    <!-- Filas dinámicas -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div id="historyModal" class="modal">
+        <!-- ... content ... -->
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeHistoryModal()">&times;</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">Historial</h2>
+                <div class="time-filters">
+                    <button class="filter-btn active" onclick="setHistoryRange(60, this)">1h</button>
+                    <button class="filter-btn" onclick="setHistoryRange(360, this)">6h</button>
+                    <button class="filter-btn" onclick="setHistoryRange(1440, this)">24h</button>
+                </div>
+            </div>
+            <div id="history-chart" style="width: 100%; height: 400px;"></div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close-modal" onclick="closeSettingsModal()">&times;</span>
+            <h2 style="margin-bottom: 20px;">Configuración</h2>
+            <div style="display: flex; flex-direction: column; gap: 15px;">
+                <div>
+                    <label style="display: block; margin-bottom: 8px; color: #888; font-size: 0.9rem;">Easypanel
+                        URL</label>
+                    <input type="text" id="setting-url" placeholder="https://panel.tudominio.com" class="setting-input">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 8px; color: #888; font-size: 0.9rem;">API Key</label>
+                    <input type="password" id="setting-key" placeholder="ea_..." class="setting-input">
+                </div>
+                <button onclick="saveSettings()" class="save-btn">Guardar Conexión</button>
+                <button onclick="disconnectSettings()" id="disconnect-btn" class="disconnect-btn"
+                    style="display: none;">Desconectar</button>
+                <div id="settings-msg" style="margin-top: 10px; font-size: 0.9rem;"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .setting-input {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .save-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+
+        .save-btn:hover {
+            background: #2ecc71;
+        }
+
+        .disconnect-btn {
+            background: transparent;
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 5px;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .disconnect-btn:hover {
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .time-filters {
+            display: flex;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            border-radius: 8px;
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: none;
+            color: #888;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .filter-btn.active {
+            background: #333;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .sort-icon {
+            font-size: 0.8rem;
+            margin-left: 4px;
+            color: rgba(255, 255, 255, 0.3);
+            display: inline-block;
+            width: 10px;
+            text-align: center;
+        }
+
+        .search-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 250px;
+        }
+
+        .search-box input {
+            background: transparent;
+            border: none;
+            color: #fff;
+            outline: none;
+            font-size: 0.9rem;
+            width: 100%;
+        }
+
+        .services-container {
+            width: 100%;
+            max-width: 1200px;
+            margin-top: 3rem;
+            margin-bottom: 5rem;
+        }
+
+        .services-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .services-header h2 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .services-count {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .services-card {
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .services-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .services-table th {
+            text-align: left;
+            padding: 1rem 1.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .services-table td {
+            padding: 1rem 1.5rem;
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .services-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .project-tag {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .cpu-badge {
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        .mem-bar-container {
+            width: 100px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+            display: inline-block;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        .mem-bar {
+            height: 100%;
+            background: var(--accent-blue);
+            border-radius: 3px;
+        }
+
+        .mem-text {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.6);
+            font-family: monospace;
+        }
+    </style>
+
+    <script>
+        // Detect if running locally (file://) or on server
+        const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:8001' : '';
+
+        lucide.createIcons();
+
+        // Chart Configurations
+        const chartOptions = (color) => ({
+            series: [{ data: [] }],
+            chart: {
+                type: 'area',
+                height: 60,
+                sparkline: { enabled: true },
+                animations: { enabled: true, easing: 'linear', dynamicAnimation: { speed: 1000 } }
+            },
+            stroke: { curve: 'smooth', width: 2, colors: [color] },
+            fill: {
+                type: 'gradient',
+                gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 90, 100] }
+            },
+            colors: [color],
+            tooltip: { enabled: false }
+        });
+
+        const charts = {
+            cpu: new ApexCharts(document.querySelector("#chart-cpu"), chartOptions('#d35400')),
+            mem: new ApexCharts(document.querySelector("#chart-mem"), chartOptions('#2980b9')),
+            disk: new ApexCharts(document.querySelector("#chart-disk"), chartOptions('#27ae60')),
+            net: new ApexCharts(document.querySelector("#chart-net"), chartOptions('#888'))
+        };
+
+        Object.values(charts).forEach(c => c.render());
+
+        // Initialize
+        checkConfiguration();
+
+        async function checkConfiguration() {
+            try {
+                const res = await fetch(`${API_BASE}/api/settings`);
+                const data = await res.json();
+                if (!data.configured) {
+                    document.getElementById('disconnect-btn').style.display = 'none';
+                    openSettingsModal();
+                } else {
+                    document.getElementById('setting-url').value = data.url;
+                    document.getElementById('disconnect-btn').style.display = 'block';
+                    // Start updates if configured
+                    loadHistory();
+                    updateStats();
+                    updateServices();
+                    setInterval(updateStats, 3000);
+                    setInterval(updateServices, 5000);
+                }
+            } catch (e) {
+                console.error("Config check failed", e);
+            }
+        }
+
+        function openSettingsModal() { document.getElementById('settingsModal').style.display = 'block'; }
+        function closeSettingsModal() { document.getElementById('settingsModal').style.display = 'none'; }
+
+        async function saveSettings() {
+            const url = document.getElementById('setting-url').value.trim();
+            const key = document.getElementById('setting-key').value.trim();
+            const msg = document.getElementById('settings-msg');
+
+            if (!url || !key) {
+                msg.innerText = "Por favor completa ambos campos.";
+                msg.style.color = "#e74c3c";
+                return;
+            }
+
+            msg.innerText = "Guardando...";
+            msg.style.color = "#aaa";
+
+            try {
+                const res = await fetch(`${API_BASE}/api/settings`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, key })
+                });
+
+                if (res.ok) {
+                    msg.innerText = "¡Guardado! Recargando...";
+                    msg.style.color = "#2ecc71";
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    msg.innerText = "Error al guardar.";
+                }
+            } catch (e) {
+                msg.innerText = "Error de conexión.";
+            }
+        }
+
+
+        async function disconnectSettings() {
+            const btn = document.getElementById('disconnect-btn');
+            const msg = document.getElementById('settings-msg');
+
+            btn.disabled = true;
+            btn.innerText = 'Desconectando...';
+            msg.innerText = 'Eliminando credenciales...';
+            msg.style.color = '#aaa';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/settings`, { method: 'DELETE' });
+                if (res.ok) {
+                    msg.innerText = '¡Desconectado! Recargando...';
+                    msg.style.color = '#2ecc71';
+                    setTimeout(() => location.reload(), 500);
+                } else {
+                    msg.innerText = 'Error al desconectar';
+                    msg.style.color = '#e74c3c';
+                    btn.disabled = false;
+                    btn.innerText = 'Desconectar';
+                }
+            } catch (e) {
+                console.error(e);
+                msg.innerText = 'Error de conexión';
+                msg.style.color = '#e74c3c';
+                btn.disabled = false;
+                btn.innerText = 'Desconectar';
+            }
+        }
+
+        const history = { cpu: [], mem: [], disk: [], net: [] };
+        const MAX_POINTS = 30; // Puntos visibles en tiempo real
+        let historyChart = null;
+        let currentRange = 60; // Default 1h
+
+        function openHistoryModal() {
+            document.getElementById('historyModal').style.display = 'block';
+            renderHistoryChart(currentRange);
+        }
+
+        function setHistoryRange(minutes, btn) {
+            currentRange = minutes;
+            // Update active button
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+
+            renderHistoryChart(currentRange);
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('historyModal').style.display = 'none';
+        }
+
+        // Close on clicking outside
+        window.onclick = function (event) {
+            const modal = document.getElementById('historyModal');
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        async function renderHistoryChart(minutes) {
+            try {
+                const response = await fetch(`${API_BASE}/api/history?minutes=${minutes}`);
+                const data = await response.json();
+
+                if (!data.history) return;
+
+                const series = [
+                    { name: 'CPU (%)', data: data.history.map(d => ({ x: d.timestamp * 1000, y: d.cpu })) },
+                    { name: 'Memoria (%)', data: data.history.map(d => ({ x: d.timestamp * 1000, y: d.memory })) }
+                ];
+
+                const options = {
+                    series: series,
+                    chart: {
+                        type: 'area',
+                        height: 400,
+                        background: 'transparent',
+                        toolbar: { show: false }
+                    },
+                    colors: ['#d35400', '#2980b9'],
+                    stroke: { curve: 'smooth', width: 2 },
+                    dataLabels: { enabled: false },
+                    xaxis: {
+                        type: 'datetime',
+                        labels: {
+                            style: { colors: '#aaa' },
+                            datetimeUTC: false, // Force local timezone
+                            format: 'HH:mm'
+                        },
+                        tooltip: { enabled: false }
+                    },
+                    tooltip: {
+                        theme: 'dark',
+                        x: {
+                            format: 'dd MMM HH:mm' // Local time in tooltip too
+                        }
+                    },
+                    yaxis: {
+                        labels: { style: { colors: '#aaa' } },
+                        max: 100
+                    },
+                    theme: { mode: 'dark' },
+                    grid: { borderColor: '#333' }
+                };
+
+                if (historyChart) {
+                    historyChart.updateSeries(series);
+                } else {
+                    historyChart = new ApexCharts(document.querySelector("#history-chart"), options);
+                    historyChart.render();
+                }
+
+            } catch (e) {
+                console.error("Error fetching full history:", e);
+            }
+        }
+
+        // Cargar historial al iniciar
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_BASE}/api/history`);
+                const data = await response.json();
+
+                if (data.history && data.history.length > 0) {
+                    // Mapeamos los datos del backend a nuestras series
+                    // Tomamos los últimos MAX_POINTS si hay muchos, o todos si hay pocos
+                    const relevantData = data.history.slice(-MAX_POINTS);
+
+                    history.cpu = relevantData.map(d => d.cpu);
+                    history.mem = relevantData.map(d => d.memory);
+                    // history.disk = relevantData.map(d => d.disk); // API no devolvía disk en history aun, cuidado
+                    history.net = relevantData.map(d => d.net_in + d.net_out);
+
+                    // Actualizamos todos los charts de golpe
+                    charts.cpu.updateSeries([{ data: history.cpu }]);
+                    charts.mem.updateSeries([{ data: history.mem }]);
+                    charts.net.updateSeries([{ data: history.net }]);
+                    // charts.disk.updateSeries([{ data: history.disk }]);
+                }
+            } catch (e) {
+                console.error("Error loading history:", e);
+            }
+        }
+
+        async function updateStats() {
+            try {
+                // Add timestamp to prevent caching
+                const response = await fetch(`${API_BASE}/api/stats?t=` + Date.now());
+                const data = await response.json();
+                console.log("Stats received:", data); // Debug log
+
+                // Show debug info
+                const dbg = document.getElementById('debug-area');
+                if (dbg) {
+                    dbg.style.display = 'block';
+                    dbg.innerText = "CPU: " + JSON.stringify(data.cpu);
+                }
+
+                // CPU
+                const cpuVal = data.cpu.usage || 0;
+                document.getElementById('cpu-usage').innerText = `${cpuVal.toFixed(1)}%`;
+                document.getElementById('cpu-load').innerText = `Cargar: ${data.cpu.load.join(', ')}`;
+                updateGauge('cpu-gauge', data.cpu.usage);
+                updateChart('cpu', data.cpu.usage);
+
+                // Memory
+                document.getElementById('mem-usage').innerText = `${data.memory.percentage.toFixed(1)}%`;
+                document.getElementById('mem-details').innerText = `${(data.memory.used / 1024).toFixed(1)} GB / ${(data.memory.total / 1024).toFixed(1)} GB`;
+                updateGauge('mem-gauge', data.memory.percentage);
+                updateChart('mem', data.memory.percentage);
+
+                // Disk
+                document.getElementById('disk-usage').innerText = `${data.disk.percentage.toFixed(1)}%`;
+                document.getElementById('disk-details').innerText = `${data.disk.used} GB / ${data.disk.total} GB`;
+                updateGauge('disk-gauge', data.disk.percentage);
+                updateChart('disk', data.disk.percentage);
+
+                // Network
+                // Network
+                document.getElementById('net-in').innerText = `${data.network.input.toFixed(2)} MB`;
+                document.getElementById('net-out').innerText = `${data.network.output.toFixed(2)} MB`;
+                const netTotal = data.network.input + data.network.output;
+                updateChart('net', netTotal);
+
+            } catch (error) {
+                console.error('Error fetching stats:', error);
+                const dbg = document.getElementById('debug-area');
+                if (dbg) {
+                    dbg.style.display = 'block';
+                    dbg.style.color = 'red';
+                    dbg.innerText = "Error: " + error.message;
+                }
+            }
+        }
+
+        function formatName(str) {
+            if (!str) return 'Unknown';
+            return str
+                .replace(/-/g, ' ')
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        const serviceRows = new Map();
+        let currentServicesData = [];
+        let filterTerm = '';
+        let sortCol = 'metric'; // 'project', 'service', 'metric' (default cpu/mem/net), 'secondary'
+        let sortAsc = false;
+
+        function filterServices(term) {
+            filterTerm = term.toLowerCase();
+            renderTable();
+        }
+
+        function sortBy(col) {
+            if (sortCol === col) {
+                sortAsc = !sortAsc;
+            } else {
+                sortCol = col;
+                sortAsc = true;
+                if (col === 'metric' || col === 'secondary') sortAsc = false;
+            }
+
+            // Update arrows
+            // Reset all to default sortable icon
+            document.querySelectorAll('.sort-icon').forEach(s => {
+                s.innerText = '↕';
+                s.style.color = 'rgba(255, 255, 255, 0.3)';
+            });
+
+            const arrow = sortAsc ? '▲' : '▼';
+            const iconId = `sort-${col}`;
+            const icon = document.getElementById(iconId);
+            if (icon) {
+                icon.innerText = arrow;
+                icon.style.color = '#fff'; // Highlight active
+            }
+
+            renderTable();
+        }
+
+        async function updateServices() {
+            try {
+                const response = await fetch(`${API_BASE}/api/services`);
+                currentServicesData = await response.json();
+                renderTable();
+            } catch (error) {
+                console.error('Error fetching services:', error);
+            }
+        }
+
+        function renderTable() {
+            let services = [...currentServicesData];
+
+            // 1. Filter
+            if (filterTerm) {
+                services = services.filter(s =>
+                    (s.project && s.project.toLowerCase().includes(filterTerm)) ||
+                    (s.service && s.service.toLowerCase().includes(filterTerm))
+                );
+            }
+
+            // 2. Sort
+            services.sort((a, b) => {
+                let valA, valB;
+
+                if (sortCol === 'project') {
+                    valA = a.project || ''; valB = b.project || '';
+                } else if (sortCol === 'service') {
+                    valA = a.service || ''; valB = b.service || '';
+                } else if (sortCol === 'metric') {
+                    // Depends on current view
+                    if (currentMetric === 'cpu') { valA = a.cpu; valB = b.cpu; }
+                    else if (currentMetric === 'mem') { valA = a.memory; valB = b.memory; }
+                    else if (currentMetric === 'net') { valA = a.net_in + a.net_out; valB = b.net_in + b.net_out; }
+                    else { valA = 0; valB = 0; }
+                } else if (sortCol === 'secondary') {
+                    if (currentMetric === 'cpu') { valA = a.cpu; valB = b.cpu; } // Estimate mCPU
+                    else if (currentMetric === 'mem') { valA = a.memory_percent; valB = b.memory_percent; }
+                    else if (currentMetric === 'net') { valA = a.net_out; valB = b.net_out; } // Sort by OUT for secondary? Or just metric
+                    else { valA = 0; valB = 0; }
+                }
+
+                if (typeof valA === 'string') {
+                    return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                } else {
+                    return sortAsc ? valA - valB : valB - valA;
+                }
+            });
+
+            document.getElementById('services-count').innerText = `${services.length} servicios`;
+
+            const tbody = document.getElementById('services-body');
+            const currentIds = new Set(services.map(s => s.id));
+
+            // 1. Remove orphaned rows
+            for (const [id, row] of serviceRows.entries()) {
+                if (!currentIds.has(id)) {
+                    row.remove();
+                    serviceRows.delete(id);
+                }
+            }
+
+            // 2. Update or Create rows
+            services.forEach((s, index) => {
+                let row = serviceRows.get(s.id);
+                let isNew = false;
+
+                const prettyProject = formatName(s.project);
+                const prettyService = formatName(s.service);
+
+                if (!row) {
+                    row = document.createElement('tr');
+                    row.dataset.id = s.id;
+                    row.innerHTML = `
+                        <td><span class="project-tag"></span></td>
+                        <td class="service-name-cell" style="font-weight: 500"></td>
+                        <td class="metric-cell"></td>
+                        <td class="secondary-cell"></td>
+                    `;
+                    serviceRows.set(s.id, row);
+                    isNew = true;
+                }
+
+                // Update contents (only if changed to avoid flicker)
+                const projectTag = row.querySelector('.project-tag');
+                if (projectTag.innerText !== prettyProject) projectTag.innerText = prettyProject;
+
+                const nameCell = row.querySelector('.service-name-cell');
+                if (nameCell.innerText !== prettyService) nameCell.innerText = prettyService;
+
+                const metricCell = row.querySelector('.metric-cell');
+                const secondaryCell = row.querySelector('.secondary-cell');
+
+                if (currentMetric === 'cpu') {
+                    const cpuColor = s.cpu > 50 ? '#e74c3c' : (s.cpu > 10 ? '#f39c12' : '#fff');
+                    metricCell.className = 'metric-cell cpu-badge';
+                    metricCell.style.color = cpuColor;
+                    metricCell.innerText = `${s.cpu.toFixed(2)}%`;
+
+                    const mCpu = (s.cpu * 10).toFixed(0);
+                    secondaryCell.innerHTML = `<span class="mem-text" style="color: #aaa">${mCpu} mCPU</span>`;
+                } else if (currentMetric === 'mem') {
+                    metricCell.className = 'metric-cell';
+                    // Columna 1: Uso en MB
+                    metricCell.innerText = `${s.memory.toFixed(1)} MB`;
+
+                    // Columna 2: Porcentaje y Barra (Todo relativo a memoria)
+                    secondaryCell.innerHTML = `
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="mem-bar-container" style="width: 60px; margin: 0;">
+                                <div class="mem-bar" style="width: ${s.memory_percent}%"></div>
+                            </div>
+                            <span class="mem-text">${s.memory_percent.toFixed(1)}%</span>
+                        </div>
+                    `;
+                } else if (currentMetric === 'net') {
+                    metricCell.className = 'metric-cell';
+                    // Columna 1: Entrada
+                    metricCell.innerHTML = `
+                        <div><i data-lucide="arrow-down" size="10" style="display:inline; color: #4ade80"></i> ${(s.net_in / 1024).toFixed(2)} MB/s</div>
+                    `;
+                    // Columna 2: Salida (Todo relativo a red)
+                    secondaryCell.innerHTML = `
+                        <div><i data-lucide="arrow-up" size="10" style="display:inline; color: #f472b6"></i> ${(s.net_out / 1024).toFixed(2)} MB/s</div>
+                    `;
+                    if (isNew) lucide.createIcons();
+                } else {
+                    metricCell.innerHTML = `<span style="color:#777">-</span>`;
+                    secondaryCell.innerHTML = `<span style="color:#777">-</span>`;
+                }
+
+                if (!tbody.contains(row)) {
+                    tbody.appendChild(row);
+                } else {
+                    // Update order (appendChild moves it to end)
+                    tbody.appendChild(row);
+                }
+            });
+
+            if (currentMetric === 'net') lucide.createIcons();
+        }
+
+        let currentMetric = 'cpu';
+
+        function selectMetric(metric, element) {
+            currentMetric = metric;
+
+            // UI Updates
+            document.querySelectorAll('.card').forEach(c => c.classList.remove('active-card'));
+            element.classList.add('active-card');
+
+            const titles = { 'cpu': 'CPU', 'mem': 'Memoria', 'disk': 'Disco', 'net': 'Red' };
+            document.getElementById('services-title').innerText = `Detalle por Servicio (${titles[metric]})`;
+
+            const head = document.getElementById('metric-head');
+            const secondary = document.getElementById('secondary-head');
+
+            if (metric === 'cpu') {
+                head.innerText = 'CPU %';
+                secondary.innerText = 'CONSUMO (mCPU)';
+            } else if (metric === 'mem') {
+                head.innerText = 'USO (MB)';
+                secondary.innerText = '% TOTAL'; // Todo memoria
+            } else if (metric === 'net') {
+                head.innerText = 'ENTRADA';
+                secondary.innerText = 'SALIDA'; // Todo red
+            } else if (metric === 'disk') {
+                head.innerText = 'USO';
+                secondary.innerText = '';
+            }
+
+            updateServices();
+        }
+
+        // Event Listeners
+        document.querySelector('.card.cpu').addEventListener('click', function () { selectMetric('cpu', this); });
+        document.querySelector('.card.mem').addEventListener('click', function () { selectMetric('mem', this); });
+
+        // Disabled Disk Click since API V1 doesn't return per-service disk usage
+        // document.querySelector('.card.disk').addEventListener('click', function() { selectMetric('disk', this); });
+
+        document.querySelector('.card.net').addEventListener('click', function () { selectMetric('net', this); });
+
+        // Initial state
+        document.querySelector('.card.cpu').classList.add('active-card');
+        // Initial load moved to checkConfiguration()
+
+        function updateGauge(id, value) {
+            const path = document.getElementById(id);
+            if (path) path.style.strokeDasharray = `${value} 100`;
+        }
+
+        function updateChart(key, value) {
+            if (charts[key]) {
+                history[key].push(value);
+                if (history[key].length > MAX_POINTS) history[key].shift();
+                charts[key].updateSeries([{ data: history[key] }]);
+            }
+        }
+
+        // Auto update moved to checkConfiguration()
+        updateStats();
+        updateServices();
+
+    </script>
+</body>
+
+</html>
